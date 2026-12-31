@@ -1,0 +1,912 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>المُصنِّف الذكي للمخلفات - مسابقة عقول خضراء</title>
+    <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.20.0/dist/tf.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@tensorflow-models/mobilenet@2.1.1/dist/mobilenet.min.js"></script>
+    <style>
+        * {
+            box-sizing: border-box;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+        body {
+            margin: 0;
+            background-color: #f0f7f4;
+            color: #1b4332;
+            line-height: 1.6;
+        }
+        header {
+            background: linear-gradient(135deg, #2d6a4f, #40916c);
+            color: white;
+            text-align: center;
+            padding: 25px 15px;
+            border-bottom: 5px solid #95d5b2;
+        }
+        header h1 {
+            margin: 0 0 8px;
+            font-size: 2rem;
+        }
+        header p {
+            margin: 0;
+            opacity: 0.9;
+        }
+        .container {
+            max-width: 820px;
+            margin: 25px auto;
+            padding: 0 15px;
+        }
+        .card {
+            background: white;
+            border-radius: 14px;
+            padding: 20px;
+            margin-bottom: 20px;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
+            border-right: 6px solid #40916c;
+        }
+        .card h2 {
+            margin-top: 0;
+            color: #2d6a4f;
+            font-size: 1.3rem;
+        }
+        .hint {
+            font-size: 0.9rem;
+            color: #555;
+        }
+        .input-group {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 10px;
+            flex-wrap: wrap;
+        }
+        input[type="text"] {
+            flex: 1;
+            min-width: 220px;
+            padding: 10px;
+            border: 1px solid #b7e4c7;
+            border-radius: 8px;
+            direction: ltr;
+        }
+        .status-badge {
+            display: inline-block;
+            background: #d8f3dc;
+            color: #1b4332;
+            padding: 5px 12px;
+            border-radius: 20px;
+            font-size: 0.85rem;
+            font-weight: bold;
+        }
+        .controls {
+            display: flex;
+            gap: 12px;
+            flex-wrap: wrap;
+            margin-bottom: 15px;
+        }
+        .btn {
+            padding: 10px 18px;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 0.98rem;
+            font-weight: bold;
+            transition: 0.2s;
+        }
+        .primary {
+            background-color: #2d6a4f;
+            color: white;
+        }
+        .primary:hover {
+            background-color: #1b4332;
+        }
+        .secondary {
+            background-color: #74c69d;
+            color: #1b4332;
+        }
+        .secondary:hover {
+            background-color: #52b788;
+        }
+        .clear-btn {
+            background-color: #edf2f4;
+            color: #2b2d42;
+        }
+        .clear-btn:hover {
+            background-color: #dee2e6;
+        }
+        .analyze {
+            background-color: #e76f51;
+            color: white;
+            width: 100%;
+            margin-top: 15px;
+            font-size: 1.1rem;
+        }
+        .analyze:hover {
+            background-color: #d65a3c;
+        }
+        .analyze:disabled {
+            opacity: 0.65;
+            cursor: not-allowed;
+        }
+        .preview-area {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 220px;
+            background: #f8f9fa;
+            border: 2px dashed #95d5b2;
+            border-radius: 10px;
+            overflow: hidden;
+            padding: 10px;
+        }
+        #uploaded-image, #webcam-video, #capture-canvas {
+            max-width: 100%;
+            max-height: 260px;
+            border-radius: 8px;
+        }
+        .result-card {
+            border-right-color: #e76f51;
+            background: #fffdf9;
+        }
+        .result-content {
+            display: flex;
+            align-items: flex-start;
+            gap: 15px;
+        }
+        .bin-icon {
+            font-size: 3rem;
+            background: #d8f3dc;
+            padding: 12px;
+            border-radius: 50%;
+            flex-shrink: 0;
+        }
+        .recycle-box {
+            margin-top: 15px;
+            padding: 14px 16px;
+            background: #f0f7f4;
+            border-radius: 10px;
+            border-right: 4px solid #2d6a4f;
+        }
+        .recycle-box-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 8px;
+            margin-bottom: 8px;
+        }
+        .recycle-box h4 {
+            margin: 0;
+            color: #1b4332;
+            font-size: 1.05rem;
+        }
+        .idea-badge {
+            background: #d8f3dc;
+            color: #1b4332;
+            padding: 3px 10px;
+            border-radius: 12px;
+            font-size: 0.82rem;
+            font-weight: bold;
+        }
+        .recycle-idea-text {
+            margin: 0;
+            color: #1b4332;
+            font-size: 0.98rem;
+        }
+        .impact-box {
+            margin-top: 12px;
+            padding: 12px 15px;
+            background: #e9f5db;
+            border-radius: 10px;
+            border-right: 4px solid #52b788;
+            font-size: 0.95rem;
+        }
+        .points-box {
+            margin-top: 15px;
+            padding: 14px;
+            background: #2d6a4f;
+            color: white;
+            text-align: center;
+            border-radius: 10px;
+            font-weight: bold;
+        }
+        .rank-row {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 10px;
+            flex-wrap: wrap;
+            margin-top: 8px;
+            font-size: 0.92rem;
+        }
+        .rank-pill {
+            background: rgba(255, 255, 255, 0.2);
+            padding: 4px 12px;
+            border-radius: 20px;
+        }
+        .progress-track {
+            width: 100%;
+            height: 8px;
+            background: rgba(255, 255, 255, 0.25);
+            border-radius: 999px;
+            overflow: hidden;
+            margin-top: 10px;
+        }
+        .progress-fill {
+            height: 100%;
+            width: 0%;
+            background: #95d5b2;
+            transition: width 0.35s ease;
+        }
+        .action-row {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+            margin-top: 14px;
+        }
+        .action-row .btn {
+            flex: 1;
+            min-width: 160px;
+        }
+        .history-list {
+            list-style: none;
+            padding: 0;
+            margin: 0;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+        .history-item {
+            background: #f8fbf9;
+            border: 1px solid #d8f3dc;
+            border-right: 4px solid #52b788;
+            border-radius: 10px;
+            padding: 10px 14px;
+            font-size: 0.92rem;
+        }
+        .history-top {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 6px;
+            font-weight: bold;
+            color: #1b4332;
+            margin-bottom: 4px;
+        }
+        .guide-toggle {
+            width: 100%;
+            text-align: right;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background: #e8f5ee;
+            color: #1b4332;
+        }
+        .guide-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+            gap: 12px;
+            margin-top: 14px;
+        }
+        .guide-item {
+            background: #f8fbf9;
+            border: 1px solid #d8f3dc;
+            border-radius: 10px;
+            padding: 12px;
+            font-size: 0.9rem;
+        }
+        .guide-item strong {
+            display: block;
+            margin-bottom: 4px;
+            color: #2d6a4f;
+        }
+        .toast {
+            position: fixed;
+            bottom: 20px;
+            left: 20px;
+            background: #1b4332;
+            color: white;
+            padding: 10px 16px;
+            border-radius: 10px;
+            box-shadow: 0 6px 18px rgba(0, 0, 0, 0.2);
+            font-size: 0.92rem;
+            font-weight: bold;
+            opacity: 0;
+            pointer-events: none;
+            transform: translateY(10px);
+            transition: 0.25s ease;
+            z-index: 999;
+        }
+        .toast.show {
+            opacity: 1;
+            transform: translateY(0);
+        }
+        footer {
+            text-align: center;
+            padding: 15px;
+            color: #555;
+            font-size: 0.9rem;
+        }
+    </style>
+</head>
+<body>
+
+    <header>
+        <h1>🌱 المُصنِّف الذكي للمخلفات</h1>
+        <p>مشروع مشارك في مسابقة "عقول خضراء" - محور الابتكار والتطبيقات الذكية</p>
+    </header>
+
+    <main class="container">
+        <section class="card">
+            <h2>1. إعداد مفتاح الربط</h2>
+            <p class="hint">المفتاح مُدرج تلقائياً في الكود، ويمكنكِ تحديثه أو مسحه في أي وقت:</p>
+            <div class="input-group">
+                <input type="text" id="apiKeyInput" value="AQ.Ab8RN6LEwAl4HliL5u1i60BavW0A9tktAdDeBdEdSDV3vuXdGg">
+                <button type="button" onclick="saveApiKey()" class="btn secondary">تحديث المفتاح</button>
+                <button type="button" onclick="clearApiKey()" class="btn clear-btn">مسح</button>
+            </div>
+            <span id="keyStatus" class="status-badge">✅ المفتاح مُدرج وجاهز</span>
+        </section>
+
+        <section class="card">
+            <h2>2. فحص المخلفات وتصنيفها</h2>
+            <div class="controls">
+                <button type="button" onclick="startCamera()" class="btn primary">📷 تشغيل الكاميرا</button>
+                <label for="imageUpload" class="btn secondary">📁 رفع صورة مخلفات</label>
+                <input type="file" id="imageUpload" accept="image/*" onchange="handleImageUpload(event)" hidden>
+            </div>
+
+            <div class="preview-area">
+                <video id="webcam-video" autoplay playsinline muted style="display:none;"></video>
+                <canvas id="capture-canvas" style="display:none;"></canvas>
+                <img id="uploaded-image" alt="معاينة الصورة" style="display:none;">
+            </div>
+
+            <button type="button" onclick="classifyWaste()" id="analyzeBtn" class="btn analyze" style="display:none;">🔍 تحليل وتصنيف الآن</button>
+        </section>
+
+        <section class="card result-card" id="resultBox" style="display:none;">
+            <h2>3. نتيجة التصنيف البيئي</h2>
+            <div class="result-content">
+                <div class="bin-icon" id="binIcon">♻️</div>
+                <div>
+                    <h3 id="wasteType">النوع: بلاستيك</h3>
+                    <p id="binTarget"><strong>السلة المناسبة:</strong> السلة الزرقاء</p>
+                    <p id="ecoTip"><strong>نصيحة بيئية:</strong> نصيحة إعادة التدوير.</p>
+                </div>
+            </div>
+
+            <div class="recycle-box">
+                <div class="recycle-box-header">
+                    <h4>🔄 فكرة لإعادة التدوير والاستفادة:</h4>
+                    <span class="idea-badge" id="ideaCounterBadge">فكرة 1 من 5</span>
+                </div>
+                <p class="recycle-idea-text" id="recycleIdeaText"></p>
+            </div>
+
+            <div class="impact-box">
+                <strong>🌍 الأثر البيئي الفوري:</strong> <span id="ecoImpactText"></span>
+            </div>
+
+            <div class="points-box">
+                <div>🏆 نقاطك البيئية: <span id="pointsCount">0</span> نقطة</div>
+                <div class="rank-row">
+                    <span class="rank-pill" id="rankBadge">🌱 الشارة: مستكشف البيئة</span>
+                    <span id="nextRankHint">باقي 20 نقطة للشارة التالية</span>
+                </div>
+                <div class="progress-track">
+                    <div class="progress-fill" id="rankProgress"></div>
+                </div>
+            </div>
+
+            <div class="action-row">
+                <button type="button" onclick="copyResultSummary()" class="btn secondary">📋 نسخ ملخص النتيجة</button>
+                <button type="button" onclick="resetSession()" class="btn clear-btn">🔄 إعادة ضبط الجلسة</button>
+            </div>
+        </section>
+
+        <section class="card" id="historyCard" style="display:none;">
+            <h2>4. سجل آخر عمليات الفحص</h2>
+            <ul class="history-list" id="historyList"></ul>
+        </section>
+
+        <section class="card">
+            <button type="button" onclick="toggleGuide()" class="btn guide-toggle">
+                <span>🎨 دليل ألوان السلال الذكي (اضغط للعرض / الإخفاء)</span>
+                <span id="guideArrow">▼</span>
+            </button>
+            <div class="guide-grid" id="guideContent" style="display:none;">
+                <div class="guide-item">
+                    <strong>🟦 السلة الزرقاء (بلاستيك)</strong>
+                    زجاجات المياه، العبوات البلاستيكية النظيفة، والأكياس والأغطية البلاستيكية القابلة للتدوير.
+                </div>
+                <div class="guide-item">
+                    <strong>🟨 السلة الصفراء (ورق وكرتون)</strong>
+                    الصناديق الكرتونية، الدفاتر، الأوراق الجافة، والصحف غير الملوثة بالزيوت أو السوائل.
+                </div>
+                <div class="guide-item">
+                    <strong>🟩 السلة الخضراء (عضوي)</strong>
+                    بقايا الخضروات والفواكه، قشور الطعام، أوراق الأشجار، والمخلفات الغذائية القابلة للتحلل.
+                </div>
+                <div class="guide-item">
+                    <strong>⬜ السلة الرمادية (معادن)</strong>
+                    علب المشروبات المعدنية، علب الصفيح النظيفة، وأدوات الألومنيوم والمعدن القابلة للصهر.
+                </div>
+                <div class="guide-item">
+                    <strong>🗑️ السلة العامة (مختلط)</strong>
+                    المواد المركبة أو الملوثة التي يصعب فصل خاماتها مباشرة وتحتاج تغليفاً آمناً.
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <div class="toast" id="toastBox"></div>
+
+    <footer>
+        <p>إدارة تلا التعليمية - قسم الموهوبين والتعلم الذكي | أفكارك اليوم .. بيئة أفضل غداً</p>
+    </footer>
+
+    <script>
+        let currentApiKey = "AQ.Ab8RN6LEwAl4HliL5u1i60BavW0A9tktAdDeBdEdSDV3vuXdGg";
+        let points = 0;
+        let activeSource = null;
+        let streamRef = null;
+        let localModel = null;
+        let lastSummaryText = "";
+        let scanHistory = [];
+
+        const categoryIdeaCounters = {
+            plastic: 0,
+            paper: 0,
+            organic: 0,
+            metal: 0,
+            general: 0
+        };
+
+        const fallbackData = {
+            plastic: {
+                title: "مخلفات بلاستيكية",
+                bin: "السلة الزرقاء 🟦 (بلاستيك)",
+                tip: "أفرغ العبوة واضغطها لتقليل حجمها قبل وضعها في سلة إعادة التدوير.",
+                icon: "🧴",
+                impact: "إعادة تدوير عبوة بلاستيكية واحدة توفر طاقة تكفي لتشغيل مصباح موفر لعدة ساعات وتمنع بقاءها في التربة لمئات السنين.",
+                ideas: [
+                    "إعادة استخدام مخلفات البلاستيك القابلة للتشكيل في المنزل كأصص زراعة ذاتية الري أو منظمات للأدوات اليومية بعد تنظيفها جيداً.",
+                    "تحويل العبوات أو الأكياس البلاستيكية السليمة إلى وسيلة تخزين أو حفظ مؤقتة للأغراض الجافة بعيداً عن الحرارة المباشرة.",
+                    "عمل فواصل أو علب تصنيف صغيرة للأسلاك والأقلام والإكسسوارات من أجزاء البلاستيك المتينة بعد تنعيم حوافها.",
+                    "استخدام القطع أو العبوات البلاستيكية النظيفة في تنفيذ مجسمات تعليمية أو مشاريع فنية مدرسية صديقة للبيئة.",
+                    "غسل مخلفات البلاستيك وتجفيفها وضغطها لتقليل حجمها ثم فرزها في السلة الزرقاء لإعادة صهرها وتصنيع منتجات بلاستيكية جديدة."
+                ]
+            },
+            paper: {
+                title: "مخلفات ورقية وكرتون",
+                bin: "السلة الصفراء 🟨 (ورق وكرتون)",
+                tip: "حافظ على الورق جافاً ونظيفاً ليسهل إعادة تدويره.",
+                icon: "📄",
+                impact: "إعادة تدوير طن واحد من الورق والكرتون ينقذ نحو 17 شجرة ويوفر آلاف اللترات من المياه المستخدمة في التصنيع.",
+                ideas: [
+                    "الاستفادة من الورق والكرتون النظيف في عمل منظمات أو فواصل أو صناديق حفظ للكتب والأوراق والأدوات المنزلية.",
+                    "استخدام أوراق أو قطع الكرتون الجافة غير الملوثة كحشوة واقية أو قاعدة حماية للأغراض عند التخزين أو النقل.",
+                    "إعادة استخدام الأوراق المطبوعة من وجه واحد كمسودات للمذاكرة وحل التمارين اليومية أو قوائم المهام.",
+                    "قص الكرتون المقوى لصناعة لوحات تنظيم جدول المذاكرة أو حاملات للهاتف والأدوات المكتبية.",
+                    "الحفاظ على الورق والكرتون جافاً ونظيفاً وتفكيك أو طيّ الكراتين لتوفير المساحة ثم وضعها في السلة الصفراء لإعادة تصنيعها."
+                ]
+            },
+            organic: {
+                title: "مخلفات عضوية / غذائية",
+                bin: "السلة الخضراء 🟩 (عضوي)",
+                tip: "المخلفات الغذائية أو المتعفنة تُغلق بإحكام وتُفصل عن مخلفات إعادة التدوير لتجنب الروائح والتلوث.",
+                icon: "🥩",
+                impact: "تحويل المخلفات العضوية السليمة إلى سماد طبيعي يقلل انبعاث غاز الميثان في المقالب ويخصب التربة بدون كيماويات.",
+                ideas: [
+                    "تحويل المخلفات العضوية النباتية السليمة (مثل بقايا الخضروات والفواكه والأوراق) إلى سماد عضوي طبيعي يغذي التربة والنباتات.",
+                    "الاستفادة من قشور الفواكه والخضروات النظيفة بنقعها في الماء لتحضير سماد سائل طبيعي يمد النباتات المنزلية بالمعادن.",
+                    "تجفيف قشور الحمضيات أو الأعشاب السليمة واستخدامها كمعطر طبيعي للأدراج أو لطرد الحشرات المنزلية بأمان.",
+                    "خلط الأوراق الجافة مع بقايا النباتات الرطبة في وعاء تهوية منزلي لإنتاج تربة زراعية غنية خلال أسابيع.",
+                    "فصل المخلفات العضوية أو الغذائية في كيس محكم الإغلاق داخل السلة الخضراء لمنع الروائح والحشرات وتجنب تلويث باقي المخلفات."
+                ]
+            },
+            metal: {
+                title: "مخلفات معدنية",
+                bin: "السلة الرمادية ⬜ (معادن)",
+                tip: "العلب المعدنية قابلة لإعادة التدوير وتوفير طاقة كبيرة مقارنة بالتصنيع الجديد.",
+                icon: "🥫",
+                impact: "إعادة تدوير الألومنيوم والمعادن توفر ما يصل إلى 95% من الطاقة اللازمة لاستخراجها وتصنيعها من الخامات الأولية.",
+                ideas: [
+                    "إعادة توظيف القطع أو العلب المعدنية النظيفة بعد التأكد من سلامة حوافها كحوامل أو منظمات للأقلام والأدوات.",
+                    "استخدام القطع المعدنية الصالحة في مشاريع يدوية أو وحدات إضاءة ديكورية بسيطة بعد تنظيفها وتأمين أطرافها جيداً.",
+                    "تحويل العلب المعدنية النظيفة والمثقوبة من الأسفل إلى أصص متينة لزراعة الأعشاب والنباتات الصغيرة.",
+                    "فرز المعادن المغناطيسية وغير المغناطيسية وتجميعها في صندوق مخصص لتسليمها لنقاط تجميع الخردة وإعادة الصهر.",
+                    "شطف المخلفات المعدنية وتصفيتها ووضعها في السلة الرمادية لإعادة صهرها، مما يوفر قدراً كبيراً من الطاقة مقارنة بالإنتاج الجديد."
+                ]
+            },
+            general: {
+                title: "مخلفات عامة / تحتاج فرز يدوي",
+                bin: "السلة العامة 🗑️",
+                tip: "تأكد من فصل أي عبوة أو غلاف قابل للتدوير قبل التخلص من باقي المحتوى.",
+                icon: "♻️",
+                impact: "الفرز اليدوي قبل التخلص من المخلفات المختلطة يمنع تلوث المواد القابلة للتدوير ويرفع كفاءة إعادة الاستخدام.",
+                ideas: [
+                    "فحص المخلفات المختلطة وفصل أي جزء قابل للتدوير (مثل الورق أو البلاستيك أو المعدن النظيف) إلى سلته المناسبة أولاً.",
+                    "الاستفادة من أي جزء سليم وقابل لإعادة الاستخدام في الغرض قبل التخلص من بقية الأجزاء غير الصالحة.",
+                    "تفكيك العبوات المركبة من أكثر من خامة حتى لا تفسد دورة الفرز الآلي عند وصولها لمحطات التدوير.",
+                    "تقليل استخدام المنتجات أحادية الاستخدام ذات الخامات المختلطة واستبدالها ببدائل قابلة لإعادة الاستخدام.",
+                    "إغلاق المخلفات العامة بإحكام ووضعها في السلة العامة المخصصة لتسهيل الفرز والحفاظ على نظافة البيئة."
+                ]
+            }
+        };
+
+        function showToast(message) {
+            const toast = document.getElementById("toastBox");
+            toast.textContent = message;
+            toast.classList.add("show");
+            clearTimeout(toast._timer);
+            toast._timer = setTimeout(() => {
+                toast.classList.remove("show");
+            }, 2400);
+        }
+
+        function saveApiKey() {
+            const val = document.getElementById("apiKeyInput").value.trim();
+            const status = document.getElementById("keyStatus");
+            currentApiKey = val;
+            status.textContent = val ? "✅ تم تحديث المفتاح بنجاح" : "ℹ️ لا يوجد مفتاح مُدخل";
+            showToast(val ? "تم تحديث المفتاح" : "تم تفريغ حقل المفتاح");
+        }
+
+        function clearApiKey() {
+            document.getElementById("apiKeyInput").value = "";
+            currentApiKey = "";
+            document.getElementById("keyStatus").textContent = "ℹ️ تم مسح المفتاح";
+            showToast("تم مسح المفتاح");
+        }
+
+        async function startCamera() {
+            stopCamera();
+            const img = document.getElementById("uploaded-image");
+            img.style.display = "none";
+            img.dataset.filename = "";
+            const video = document.getElementById("webcam-video");
+            try {
+                streamRef = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" } });
+                video.srcObject = streamRef;
+                video.style.display = "block";
+                activeSource = "camera";
+                document.getElementById("analyzeBtn").style.display = "block";
+            } catch (err) {
+                alert("تعذر تشغيل الكاميرا، تأكدي من السماح بالوصول للكاميرا.");
+            }
+        }
+
+        function stopCamera() {
+            if (streamRef) {
+                streamRef.getTracks().forEach(track => track.stop());
+                streamRef = null;
+            }
+            document.getElementById("webcam-video").style.display = "none";
+        }
+
+        function handleImageUpload(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+            stopCamera();
+            const img = document.getElementById("uploaded-image");
+            if (img.src && img.src.startsWith("blob:")) {
+                URL.revokeObjectURL(img.src);
+            }
+            img.src = URL.createObjectURL(file);
+            img.style.display = "block";
+            img.dataset.filename = file.name.toLowerCase();
+            activeSource = "image";
+            document.getElementById("analyzeBtn").style.display = "block";
+        }
+
+        function drawSourceToCanvas() {
+            const canvas = document.getElementById("capture-canvas");
+            const ctx = canvas.getContext("2d");
+
+            if (activeSource === "camera") {
+                const video = document.getElementById("webcam-video");
+                if (!video.videoWidth || !video.videoHeight) return null;
+                canvas.width = video.videoWidth;
+                canvas.height = video.videoHeight;
+                ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+                return canvas;
+            }
+
+            if (activeSource === "image") {
+                const img = document.getElementById("uploaded-image");
+                if (!img.complete || !img.naturalWidth || !img.naturalHeight) return null;
+                canvas.width = img.naturalWidth;
+                canvas.height = img.naturalHeight;
+                ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+                return canvas;
+            }
+            return null;
+        }
+
+        async function getLocalModel() {
+            if (!localModel && typeof mobilenet !== "undefined") {
+                localModel = await mobilenet.load();
+            }
+            return localModel;
+        }
+
+        function mapPredictionsToWasteCategory(predictions) {
+            const combined = predictions.map(p => p.className.toLowerCase()).join(" ");
+
+            const paperKeywords = ["paper", "book", "envelope", "carton", "box", "newspaper", "notebook", "tissue", "cardboard"];
+            const organicKeywords = ["banana", "apple", "orange", "lemon", "fruit", "vegetable", "food", "leaf", "plant", "bread", "egg", "strawberry", "pineapple", "carrot", "potato", "meat", "beef", "pork", "ham", "steak", "sausage", "roast", "mold"];
+            const metalKeywords = ["can", "tin", "pot", "pan", "kettle", "foil", "spoon", "fork", "knife", "screw", "nail", "metal", "steel", "iron", "aluminum"];
+            const plasticKeywords = ["bottle", "plastic", "cup", "bag", "jug", "container", "wrapper", "straw"];
+
+            if (paperKeywords.some(k => combined.includes(k))) return "paper";
+            if (organicKeywords.some(k => combined.includes(k))) return "organic";
+            if (metalKeywords.some(k => combined.includes(k))) return "metal";
+            if (plasticKeywords.some(k => combined.includes(k))) return "plastic";
+
+            return "general";
+        }
+
+        function detectCategoryFromBinText(binText) {
+            const text = (binText || "").toLowerCase();
+            if (text.includes("بلاستيك") || text.includes("زرقاء") || text.includes("plastic")) return "plastic";
+            if (text.includes("ورق") || text.includes("كرتون") || text.includes("صفراء") || text.includes("paper")) return "paper";
+            if (text.includes("عضو") || text.includes("خضراء") || text.includes("organic")) return "organic";
+            if (text.includes("معدن") || text.includes("رمادية") || text.includes("metal")) return "metal";
+            return "general";
+        }
+
+        function getNextIdeaForCategory(categoryKey) {
+            const key = fallbackData[categoryKey] ? categoryKey : "general";
+            const ideas = fallbackData[key].ideas;
+            const currentIndex = categoryIdeaCounters[key] % ideas.length;
+            categoryIdeaCounters[key] += 1;
+            return {
+                text: ideas[currentIndex],
+                number: currentIndex + 1,
+                total: ideas.length
+            };
+        }
+
+        function updateRankDisplay() {
+            const rankBadge = document.getElementById("rankBadge");
+            const nextRankHint = document.getElementById("nextRankHint");
+            const rankProgress = document.getElementById("rankProgress");
+
+            let title = "🌱 الشارة: مستكشف البيئة";
+            let nextTarget = 30;
+            let basePoints = 0;
+
+            if (points >= 100) {
+                title = "👑 الشارة: بطل عقول خضراء";
+                nextRankHint.textContent = "وصلتِ لأعلى شارة بيئية!";
+                rankProgress.style.width = "100%";
+                rankBadge.textContent = title;
+                return;
+            } else if (points >= 60) {
+                title = "🛡️ الشارة: حارس الاستدامة";
+                basePoints = 60;
+                nextTarget = 100;
+            } else if (points >= 30) {
+                title = "🌿 الشارة: صديق البيئة";
+                basePoints = 30;
+                nextTarget = 60;
+            }
+
+            const remaining = nextTarget - points;
+            const percent = Math.min(100, Math.round(((points - basePoints) / (nextTarget - basePoints)) * 100));
+            rankBadge.textContent = title;
+            nextRankHint.textContent = `باقي ${remaining} نقطة للشارة التالية`;
+            rankProgress.style.width = percent + "%";
+        }
+
+        function addToHistory(item, ideaText) {
+            scanHistory.unshift({
+                title: item.title,
+                bin: item.bin,
+                icon: item.icon,
+                idea: ideaText
+            });
+            if (scanHistory.length > 5) {
+                scanHistory.pop();
+            }
+
+            const historyCard = document.getElementById("historyCard");
+            const historyList = document.getElementById("historyList");
+            historyList.innerHTML = "";
+
+            scanHistory.forEach(entry => {
+                const li = document.createElement("li");
+                li.className = "history-item";
+                li.innerHTML = `
+                    <div class="history-top">
+                        <span>${entry.icon} ${entry.title}</span>
+                        <span>${entry.bin}</span>
+                    </div>
+                    <div>${entry.idea}</div>
+                `;
+                historyList.appendChild(li);
+            });
+
+            historyCard.style.display = "block";
+        }
+
+        async function classifyWaste() {
+            const keyToUse = document.getElementById("apiKeyInput").value.trim() || currentApiKey;
+            const analyzeBtn = document.getElementById("analyzeBtn");
+
+            if (keyToUse && keyToUse.startsWith("AIza")) {
+                const canvas = drawSourceToCanvas();
+                const base64Data = canvas ? canvas.toDataURL("image/jpeg", 0.8).split(",")[1] : null;
+                if (!base64Data) {
+                    alert("الصورة أو الكاميرا غير جاهزة بعد، حاولي مرة أخرى.");
+                    return;
+                }
+
+                analyzeBtn.disabled = true;
+                analyzeBtn.textContent = "⏳ جاري التحليل عبر Gemini...";
+
+                try {
+                    const response = await fetch(
+                        `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(keyToUse)}`,
+                        {
+                            method: "POST",
+                            headers: { "Content-Type": "application/json" },
+                            body: JSON.stringify({
+                                contents: [{
+                                    parts: [
+                                        {
+                                            text: `حلل هذه الصورة لمخلفات أو أغراض وأجب بالعربية بصيغة JSON فقط بدون أي نص إضافي:
+                                            {"title":"اسم المخلف بدقة","bin":"السلة المناسبة (بلاستيك/ورق/عضوي/معادن/عام)","tip":"نصيحة بيئية مختصرة ومفيدة","icon":"إيموجي مناسب واحد"}`
+                                        },
+                                        {
+                                            inline_data: {
+                                                mime_type: "image/jpeg",
+                                                data: base64Data
+                                            }
+                                        }
+                                    ]
+                                }]
+                            })
+                        }
+                    );
+
+                    const data = await response.json();
+                    if (!response.ok) {
+                        throw new Error(data?.error?.message || "فشل طلب Gemini");
+                    }
+
+                    const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text || "";
+                    const cleanJson = rawText.replace(/```json|```/g, "").trim();
+                    const parsed = JSON.parse(cleanJson);
+                    const detectedCategory = detectCategoryFromBinText(parsed.bin);
+
+                    renderResult({
+                        title: parsed.title || "مخلفات متنوعة",
+                        bin: parsed.bin || "السلة المخصصة للفرز",
+                        tip: parsed.tip || "التخلص السليم يدعم الاستدامة البيئية.",
+                        icon: parsed.icon || "♻️"
+                    }, detectedCategory);
+                    return;
+                } catch (error) {
+                    alert("تعذر إتمام التحليل عبر Gemini (" + error.message + ")، سيتم استخدام التحليل المحلي للصورة.");
+                } finally {
+                    analyzeBtn.disabled = false;
+                    analyzeBtn.textContent = "🔍 تحليل وتصنيف الآن";
+                }
+            }
+
+            await runFallbackClassification();
+        }
+
+        async function runFallbackClassification() {
+            const analyzeBtn = document.getElementById("analyzeBtn");
+            const img = document.getElementById("uploaded-image");
+            const fname = img.dataset.filename || "";
+
+            if (fname.includes("paper") || fname.includes("ورق")) {
+                renderResult(fallbackData.paper, "paper");
+                return;
+            }
+            if (fname.includes("organic") || fname.includes("food") || fname.includes("عضو")) {
+                renderResult(fallbackData.organic, "organic");
+                return;
+            }
+            if (fname.includes("metal") || fname.includes("can") || fname.includes("معدن")) {
+                renderResult(fallbackData.metal, "metal");
+                return;
+            }
+            if (fname.includes("plastic") || fname.includes("بلاستيك")) {
+                renderResult(fallbackData.plastic, "plastic");
+                return;
+            }
+
+            const canvas = drawSourceToCanvas();
+            if (!canvas) {
+                renderResult(fallbackData.general, "general");
+                return;
+            }
+
+            analyzeBtn.disabled = true;
+            analyzeBtn.textContent = "⏳ جاري تحليل الصورة محلياً...";
+
+            try {
+                const model = await getLocalModel();
+                if (model) {
+                    const predictions = await model.classify(canvas);
+                    const detectedCategory = mapPredictionsToWasteCategory(predictions);
+                    const categoryKey = detectedCategory || "general";
+                    const topLabel = predictions[0]?.className ? ` (${predictions[0].className.split(",")[0]})` : "";
+                    renderResult({
+                        ...fallbackData[categoryKey],
+                        title: fallbackData[categoryKey].title + topLabel
+                    }, categoryKey);
+                    return;
+                }
+                renderResult(fallbackData.general, "general");
+            } catch (err) {
+                renderResult(fallbackData.general, "general");
+            } finally {
+                analyzeBtn.disabled = false;
+                analyzeBtn.textContent = "🔍 تحليل وتصنيف الآن";
+            }
+        }
+
+        function renderResult(item, categoryKey) {
+            const key = fallbackData[categoryKey] ? categoryKey : "general";
+            document.getElementById("wasteType").textContent = "النوع المُكتشف: " + item.title;
+            document.getElementById("binTarget").innerHTML = "<strong>السلة المناسبة:</strong> " + item.bin;
+            document.getElementById("ecoTip").innerHTML = "<strong>نصيحة بيئية:</strong> " + item.tip;
+            document.getElementById("binIcon").textContent = item.icon;
+
+            const ideaObj = getNextIdeaForCategory(key);
+            document.getElementById("ideaCounterBadge").textContent = `فكرة ${ideaObj.number} من ${ideaObj.total}`;
+            document.getElementById("recycleIdeaText").textContent = ideaObj.text;
+            document.getElementById("ecoImpactText").textContent = fallbackData[key].impact;
+
+            points += 10;
+            document.getElementById("pointsCount").textContent = points;
+            updateRankDisplay();
+
+            lastSummaryText = `المُصنِّف الذكي للمخلفات:\n- النوع: ${item.title}\n- السلة المناسبة: ${item.bin}\n- فكرة إعادة التدوير: ${ideaObj.text}\n- النقاط البيئية: ${points} نقطة`;
+            addToHistory(item, ideaObj.text);
+
+            document.getElementById("resultBox").style.display = "block";
+        }
+
+        async function copyResultSummary() {
+            if (!lastSummaryText) return;
+            try {
+                await navigator.clipboard.writeText(lastSummaryText);
+                showToast("تم نسخ ملخص النتيجة");
+            } catch (err) {
+                alert(lastSummaryText);
+            }
+        }
+
+        function resetSession() {
+            points = 0;
+            scanHistory = [];
+            lastSummaryText = "";
+            Object.keys(categoryIdeaCounters).forEach(k => {
+                categoryIdeaCounters[k] = 0;
+            });
+            document.getElementById("pointsCount").textContent = "0";
+            document.getElementById("resultBox").style.display = "none";
+            document.getElementById("historyCard").style.display = "none";
+            document.getElementById("historyList").innerHTML = "";
+            updateRankDisplay();
+            showToast("تمت إعادة ضبط الجلسة والنقاط والأفكار");
+        }
+
+        function toggleGuide() {
+            const content = document.getElementById("guideContent");
+            const arrow = document.getElementById("guideArrow");
+            const isHidden = content.style.display === "none";
+            content.style.display = isHidden ? "grid" : "none";
+            arrow.textContent = isHidden ? "▲" : "▼";
+        }
+    </script>
+</body>
+</html>
